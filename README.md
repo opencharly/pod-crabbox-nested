@@ -68,10 +68,9 @@ the same read-only `/crabbox` directory the base image uses.
 - `charly.yml` — the `pod-crabbox-nested` image (pinned base image + systemd entrypoint).
 - `candy/containerd-nested/` — the inner engine, its units and configuration,
   and the `check:` steps that prove the row.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `.github/workflows/image.yml` — builds on `pull_request` and publishes at the
   merge tag, so the image tag equals the git tag.
-- `CHANGELOG/` — per-CalVer history.
 
 ## Related
 
