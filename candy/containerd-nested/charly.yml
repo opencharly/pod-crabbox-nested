@@ -48,8 +48,9 @@ containerd-nested:
         # The lease SSH port is the base image's own contract. An OCI base does not
         # carry its candy chain's ports across the boundary, so the published number
         # is restated here (one number, taken from the base image's label).
-        port:
-            - 2222
+        provide:
+            endpoint:
+                port-2222: {port: 2222}
         distro:
             arch:
                 package:
@@ -206,13 +207,12 @@ containerd-nested:
               id: nested-containerd-binary
               exit_status: 0
               command: >-
-                  test -x /usr/local/bin/containerd &&
-                  /usr/local/bin/containerd --version
+                test -x /usr/local/bin/containerd && /usr/local/bin/containerd --version
             - check: nerdctl from the pinned release reports the pinned version
               id: nested-nerdctl-version
               exit_status: 0
               stdout:
-                  - contains: "2.1.2"
+                - contains: "2.1.2"
               command: /usr/local/bin/nerdctl --version
             - check: the nerdctl config declares the non-colliding bridge subnet
               id: nested-bridge-ip
@@ -222,8 +222,7 @@ containerd-nested:
               id: nested-containerd-enabled
               exit_status: 0
               command: >-
-                  test -f /usr/local/lib/systemd/system/containerd.service &&
-                  test "$(readlink /etc/systemd/system/multi-user.target.wants/containerd.service)" = /usr/local/lib/systemd/system/containerd.service
+                test -f /usr/local/lib/systemd/system/containerd.service && test "$(readlink /etc/systemd/system/multi-user.target.wants/containerd.service)" = /usr/local/lib/systemd/system/containerd.service
             - check: containerd resets its start-limit counter before every start
               id: nested-containerd-reset-failed
               exit_status: 0
@@ -232,25 +231,24 @@ containerd-nested:
               id: nested-containerd-config-version
               exit_status: 0
               command: >-
-                  grep -qx 'version = 3' /etc/containerd/config.toml &&
-                  test "$(/usr/local/bin/containerd config default | head -n 1)" = 'version = 3'
+                grep -qx 'version = 3' /etc/containerd/config.toml && test "$(/usr/local/bin/containerd config default | head -n 1)" = 'version = 3'
             - check: the inner containerd imports a conf.d drop-in into its effective config
               id: nested-containerd-imports
               exit_status: 0
               command: |
-                  set -eu
-                  main=/etc/containerd/config.toml
-                  probe=/etc/containerd/conf.d/99-charly-import-probe.toml
-                  trap 'rm -f "$probe"' EXIT
-                  grep -Fqx 'imports = ["/etc/containerd/conf.d/*.toml"]' "$main"
-                  mkdir -p /etc/containerd/conf.d
-                  printf '%s\n' \
-                    "[plugins.'io.containerd.cri.v1.runtime'.cni]" \
-                    "  bin_dirs = ['/tmp/charly-import-probe-bin']" \
-                    "  conf_dir = '/tmp/charly-import-probe-conf'" > "$probe"
-                  effective=$(/usr/local/bin/containerd config dump)
-                  printf '%s\n' "$effective" | grep -Fq "bin_dirs = ['/tmp/charly-import-probe-bin']"
-                  printf '%s\n' "$effective" | grep -Fq "conf_dir = '/tmp/charly-import-probe-conf'"
+                set -eu
+                main=/etc/containerd/config.toml
+                probe=/etc/containerd/conf.d/99-charly-import-probe.toml
+                trap 'rm -f "$probe"' EXIT
+                grep -Fqx 'imports = ["/etc/containerd/conf.d/*.toml"]' "$main"
+                mkdir -p /etc/containerd/conf.d
+                printf '%s\n' \
+                  "[plugins.'io.containerd.cri.v1.runtime'.cni]" \
+                  "  bin_dirs = ['/tmp/charly-import-probe-bin']" \
+                  "  conf_dir = '/tmp/charly-import-probe-conf'" > "$probe"
+                effective=$(/usr/local/bin/containerd config dump)
+                printf '%s\n' "$effective" | grep -Fq "bin_dirs = ['/tmp/charly-import-probe-bin']"
+                printf '%s\n' "$effective" | grep -Fq "conf_dir = '/tmp/charly-import-probe-conf'"
             - check: libkrun.so.1 is on the dynamic loader path
               id: nested-libkrun-loader-path
               exit_status: 0
@@ -267,8 +265,7 @@ containerd-nested:
               id: nested-iptables-iproute
               exit_status: 0
               command: >-
-                  command -v iptables-nft &&
-                  command -v ip
+                command -v iptables-nft && command -v ip
             - check: virglrenderer is installed
               id: nested-virglrenderer
               exit_status: 0
@@ -287,19 +284,19 @@ containerd-nested:
               id: nested-machine-id-clone-identity
               exit_status: 0
               command: |
-                  set -eu
-                  if [ "$(ps -p 1 -o comm=)" = systemd ]; then
-                    # Deploy context: systemd has booted and generated THIS lease's
-                    # id. An image that baked and shared an id would still pass this
-                    # in one lease, which is why the build half below matters.
-                    test -s /etc/machine-id
-                    grep -Eq '^[0-9a-f]{32}$' /etc/machine-id
-                  else
-                    # Build context: the file exists and is empty, so every clone
-                    # generates its own id instead of sharing the image's.
-                    test -f /etc/machine-id
-                    test ! -s /etc/machine-id
-                  fi
+                set -eu
+                if [ "$(ps -p 1 -o comm=)" = systemd ]; then
+                  # Deploy context: systemd has booted and generated THIS lease's
+                  # id. An image that baked and shared an id would still pass this
+                  # in one lease, which is why the build half below matters.
+                  test -s /etc/machine-id
+                  grep -Eq '^[0-9a-f]{32}$' /etc/machine-id
+                else
+                  # Build context: the file exists and is empty, so every clone
+                  # generates its own id instead of sharing the image's.
+                  test -f /etc/machine-id
+                  test ! -s /etc/machine-id
+                fi
             - check: the network link drop-in sets MACAddressPolicy=none
               id: nested-mac-address-policy
               exit_status: 0
@@ -312,9 +309,9 @@ containerd-nested:
               id: nested-sys-kernel-mounts-masked
               exit_status: 0
               command: |
-                  for u in sys-kernel-config.mount sys-kernel-debug.mount sys-kernel-tracing.mount; do
-                    [ "$(readlink "/etc/systemd/system/$u")" = /dev/null ] || exit 1
-                  done
+                for u in sys-kernel-config.mount sys-kernel-debug.mount sys-kernel-tracing.mount; do
+                  [ "$(readlink "/etc/systemd/system/$u")" = /dev/null ] || exit 1
+                done
             - check: rtkit is not installed
               id: nested-no-rtkit
               exit_status: 0
@@ -326,22 +323,19 @@ containerd-nested:
               id: nested-systemd-init-binary
               exit_status: 0
               command: >-
-                  test "$(readlink -f /sbin/init)" = /usr/lib/systemd/systemd
+                test "$(readlink -f /sbin/init)" = /usr/lib/systemd/systemd
             - check: the inherited lease SSH contract is present (sshd, bootstrap, readiness hook)
               id: nested-lease-binaries
               exit_status: 0
               command: >-
-                  test -x /usr/sbin/sshd &&
-                  test -x /usr/local/libexec/crabbox/bootstrap.sh &&
-                  test -x /usr/local/libexec/crabbox/ready
+                test -x /usr/sbin/sshd && test -x /usr/local/libexec/crabbox/bootstrap.sh && test -x /usr/local/libexec/crabbox/ready
             - check: the inherited lease login user is crabbox at uid 1000
               id: nested-lease-user
               exit_status: 0
               command: >-
-                  test "$(getent passwd 1000 | cut -d: -f1)" = crabbox
+                test "$(getent passwd 1000 | cut -d: -f1)" = crabbox
             - check: the inherited SSH drop-in names port 2222 and sshd parses it
               id: nested-lease-sshd
               exit_status: 0
               command: >-
-                  grep -qx 'Port 2222' /etc/ssh/sshd_config.d/99-crabbox.conf &&
-                  /usr/sbin/sshd -t
+                grep -qx 'Port 2222' /etc/ssh/sshd_config.d/99-crabbox.conf && /usr/sbin/sshd -t
